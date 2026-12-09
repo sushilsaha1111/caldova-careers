@@ -30,3 +30,36 @@ export function formatPostedDate(iso: string): string {
         timeZone: 'UTC',
     });
 }
+
+/** Filter jobs by employment type. "All" returns every posting. */
+export function filterByEmploymentType(
+    jobs: Job[],
+    employmentType: 'All' | Job['type'],
+): Job[] {
+    if (employmentType === 'All') {
+        return [...jobs];
+    }
+    return jobs.filter((job) => job.type === employmentType);
+}
+
+/** Return unique departments in alphabetical order. */
+export function getDepartments(jobs: Job[]): string[] {
+    return [...new Set(jobs.map((job) => job.department))].sort((a, b) =>
+        a.localeCompare(b),
+    );
+}
+
+/** Return unique locations in alphabetical order. */
+export function getLocations(jobs: Job[]): string[] {
+    return [...new Set(jobs.map((job) => job.location))].sort((a, b) =>
+        a.localeCompare(b),
+    );
+}
+
+/** Filter jobs by department. "All" returns every posting. */
+export function filterByDepartment(jobs: Job[], department: 'All' | string): Job[] {
+    if (department === 'All') {
+        return [...jobs];
+    }
+    return jobs.filter((job) => job.department === department);
+}
