@@ -27,18 +27,75 @@ test.describe('Open roles listing', () => {
         await expect(page.getByTestId('apply-form')).toBeVisible();
     });
 
+    test('filters postings by full-time and contract employment type', async ({ page }) => {
+        await page.goto('/');
+        const filter = page.getByTestId('employment-type-filter');
+
+        await filter.selectOption('Full-time');
+        await expect(page.locator('[data-testid="role-card"]:visible')).toHaveCount(13);
+        await expect(page.locator('[data-testid="role-card"][data-employment-type="Contract"]:visible')).toHaveCount(0);
+
+        await filter.selectOption('Contract');
+        await expect(page.locator('[data-testid="role-card"]:visible')).toHaveCount(1);
+        await expect(page.locator('[data-testid="role-card"]:visible').first()).toContainText('Contract');
+
+        await filter.selectOption('All');
+        await expect(page.getByTestId('role-card')).toHaveCount(expectedRoleCount);
+    });
+
+    test('filters postings by department', async ({ page }) => {
+        await page.goto('/');
+        const departmentFilter = page.getByTestId('department-filter');
+
+        await departmentFilter.selectOption('Finance');
+        await expect(page.locator('[data-testid="role-card"]:visible')).toHaveCount(2);
+        await expect(page.locator('[data-testid="role-card"]:visible').first()).toContainText('Finance');
+
+        await departmentFilter.selectOption('Procurement');
+        await expect(page.locator('[data-testid="role-card"]:visible')).toHaveCount(1);
+        await expect(page.locator('[data-testid="role-card"]:visible').first()).toContainText('Procurement');
+
+        await departmentFilter.selectOption('All');
+        await expect(page.getByTestId('role-card')).toHaveCount(expectedRoleCount);
+    });
+
+    test('filters postings by location', async ({ page }) => {
+        await page.goto('/');
+        const locationFilter = page.getByTestId('location-filter');
+
+        await locationFilter.selectOption('Woodinville, WA, USA');
+        await expect(page.locator('[data-testid="role-card"]:visible')).toHaveCount(3);
+        await expect(page.locator('[data-testid="role-card"]:visible').first().getByTestId('role-location'))
+            .toHaveText('Woodinville, WA, USA');
+
+        await locationFilter.selectOption('All');
+        await expect(page.getByTestId('role-card')).toHaveCount(expectedRoleCount);
+    });
+
+    test('combines employment type, department, and location filters', async ({ page }) => {
+        await page.goto('/');
+        await page.getByTestId('employment-type-filter').selectOption('Full-time');
+        await page.getByTestId('department-filter').selectOption('Finance');
+        await page.getByTestId('location-filter').selectOption('Woodinville, WA, USA');
+
+        const visibleCards = page.locator('[data-testid="role-card"]:visible');
+        await expect(visibleCards).toHaveCount(1);
+        await expect(visibleCards.first()).toContainText('Full-time');
+        await expect(visibleCards.first().getByTestId('role-location')).toHaveText('Woodinville, WA, USA');
+    });
+
     for (const { title, location } of [
         { title: 'Senior Frontend Engineer', location: 'Remote (US & Canada)' },
         { title: 'Financial Analyst', location: 'Woodinville, WA, USA' },
     ]) {
-        test(`keeps ${title} location on details, not starter cards`, async ({ page }) => {
+        test(`shows ${title} location on role cards`, async ({ page }) => {
             await page.goto('/');
             const card = page.getByTestId('role-card').filter({
                 has: page.getByRole('heading', { name: title, exact: true }),
             });
 
             await expect(card).toBeVisible();
-            await expect(card.getByText(location, { exact: true })).toHaveCount(0);
+            await expect(card.getByTestId('role-location')).toHaveText(location);
             await card.click();
             await expect(page.getByText(location, { exact: true })).toBeVisible();
         });

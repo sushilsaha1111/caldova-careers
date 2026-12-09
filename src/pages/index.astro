@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
 import RoleCard from '../components/RoleCard.astro';
 import EmptyState from '../components/EmptyState.astro';
-import { sortByNewest } from '../lib/jobs';
+import { getDepartments, getLocations, sortByNewest } from '../lib/jobs';
 import type { Job } from '../types/job';
 
 export const prerender = true;
@@ -12,6 +12,8 @@ const entries = await getCollection('jobs');
 const jobs: Job[] = sortByNewest(
     entries.map((entry) => ({ slug: entry.id, ...entry.data })),
 );
+const departments = getDepartments(jobs);
+const locations = getLocations(jobs);
 ---
 
 <Layout title="Caldova Careers — Open roles">
@@ -29,12 +31,142 @@ const jobs: Job[] = sortByNewest(
     {jobs.length === 0 ? (
       <EmptyState text="There are no open roles right now. Check back soon." />
     ) : (
-      <div
-        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
-        data-testid="roles-grid"
-      >
-        {jobs.map((job) => <RoleCard job={job} />)}
-      </div>
+      <>
+        <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:flex-wrap">
+          <div>
+            <label
+              for="employment-type"
+              class="mb-2 block text-sm font-medium text-slate-300"
+            >
+              Employment type
+            </label>
+            <select
+              id="employment-type"
+              class="w-full sm:w-64 rounded-lg border border-slate-600 bg-slate-800 px-4 py-2.5 text-slate-100 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              data-testid="employment-type-filter"
+            >
+              <option value="All">All positions</option>
+              <option value="Full-time">Full-time</option>
+              <option value="Contract">Contract</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="department"
+              class="mb-2 block text-sm font-medium text-slate-300"
+            >
+              Department
+            </label>
+            <select
+              id="department"
+              class="w-full sm:w-64 rounded-lg border border-slate-600 bg-slate-800 px-4 py-2.5 text-slate-100 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              data-testid="department-filter"
+            >
+              <option value="All">All departments</option>
+              {departments.map((department) => (
+                <option value={department}>{department}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              for="location"
+              class="mb-2 block text-sm font-medium text-slate-300"
+            >
+              Location
+            </label>
+            <select
+              id="location"
+              class="w-full sm:w-64 rounded-lg border border-slate-600 bg-slate-800 px-4 py-2.5 text-slate-100 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              data-testid="location-filter"
+            >
+              <option value="All">All locations</option>
+              {locations.map((location) => (
+                <option value={location}>{location}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <p
+          id="employment-filter-status"
+          class="sr-only"
+          role="status"
+          aria-live="polite"
+        ></p>
+
+        <div
+          class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+          data-testid="roles-grid"
+        >
+          {jobs.map((job) => <RoleCard job={job} />)}
+        </div>
+
+        <script>
+          const filter = document.querySelector<HTMLSelectElement>(
+            '[data-testid="employment-type-filter"]',
+          );
+          const departmentFilter = document.querySelector<HTMLSelectElement>(
+            '[data-testid="department-filter"]',
+          );
+          const locationFilter = document.querySelector<HTMLSelectElement>(
+            '[data-testid="location-filter"]',
+          );
+          const status = document.querySelector<HTMLParagraphElement>(
+            '#employment-filter-status',
+          );
+
+          function updateRoleFilters(): void {
+            if (!filter || !departmentFilter || !locationFilter) return;
+
+            const selectedType = filter.value;
+            const selectedDepartment = departmentFilter.value;
+            const selectedLocation = locationFilter.value;
+            const cards = Array.from(
+              document.querySelectorAll<HTMLElement>(
+                '[data-testid="role-card"]',
+              ),
+            );
+            let visibleCount = 0;
+
+            cards.forEach((card) => {
+              const matchesEmploymentType =
+                selectedType === 'All' ||
+                card.dataset.employmentType === selectedType;
+              const matchesDepartment =
+                selectedDepartment === 'All' ||
+                card.dataset.department === selectedDepartment;
+              const matchesLocation =
+                selectedLocation === 'All' ||
+                card.dataset.location === selectedLocation;
+              const matches =
+                matchesEmploymentType && matchesDepartment && matchesLocation;
+              card.hidden = !matches;
+              if (matches) visibleCount += 1;
+            });
+
+            if (status) {
+              const employmentLabel =
+                selectedType === 'All' ? 'all positions' : `${selectedType} positions`;
+              const departmentLabel =
+                selectedDepartment === 'All'
+                  ? 'all departments'
+                  : `the ${selectedDepartment} department`;
+              const locationLabel =
+                selectedLocation === 'All'
+                  ? 'all locations'
+                  : `in ${selectedLocation}`;
+              status.textContent = `Showing ${visibleCount} ${employmentLabel} in ${departmentLabel} ${locationLabel}.`;
+            }
+          }
+
+          filter?.addEventListener('change', updateRoleFilters);
+          departmentFilter?.addEventListener('change', updateRoleFilters);
+          locationFilter?.addEventListener('change', updateRoleFilters);
+        </script>
+      </>
     )}
   </div>
 </Layout>
